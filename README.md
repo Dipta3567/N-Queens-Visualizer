@@ -2,6 +2,8 @@
 
 An interactive, dependency-free web app that animates how backtracking solves the N-Queens puzzle, one check, placement and backtrack at a time.
 
+**♛ Live demo: [dipta3567.github.io/N-Queens-Visualizer](https://dipta3567.github.io/N-Queens-Visualizer/)** (hosted on GitHub Pages)
+
 ## Features
 
 - **Step-by-step animation** of the backtracking search: each square checked, each conflict (with a dashed line to the queen causing it), each placement and each backtrack.
@@ -35,8 +37,8 @@ The solver (`nqueens.js`) has no DOM access. It runs in the browser as `window.N
 There is nothing to install. Clone the repository:
 
 ```bash
-git clone <your-repo-url>
-cd n-queen
+git clone https://github.com/Dipta3567/N-Queens-Visualizer.git
+cd N-Queens-Visualizer
 ```
 
 ## Running the app
