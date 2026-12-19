@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>N-Queens Visualizer: backtracking step by step</title>
+  <meta name="description" content="Watch backtracking place N queens on an N by N board: every check, conflict, placement and backtrack, with all solutions for boards up to 12 by 12." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f1c3d'/%3E%3Crect x='4' y='4' width='12' height='12' fill='%233a3566'/%3E%3Crect x='16' y='16' width='12' height='12' fill='%233a3566'/%3E%3Cpath d='M9 24h14l1.5-9-4.5 3.5L16 11l-4 7.5L7.5 15z' fill='%238b6cff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the visualizer</a>
+
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><rect x="0" y="0" width="20" height="20" class="lg-a"/><rect x="20" y="20" width="20" height="20" class="lg-a"/><rect x="20" y="0" width="20" height="20" class="lg-b"/><rect x="0" y="20" width="20" height="20" class="lg-b"/><use href="#queen" x="21" y="1" width="18" height="18" class="lg-q"/><use href="#queen" x="1" y="21" width="18" height="18" class="lg-q2"/></svg>
+      </div>
+      <div>
+        <h1>N-Queens visualizer</h1>
+        <p class="lede">Place N queens on an N × N board so that no two attack each other. Watch backtracking check each square, hit conflicts, and back up when a row has nowhere left to go.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- The queen shape, reused for the board, the logo and the solution thumbnails -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="queen" viewBox="0 0 24 24">
+      <path d="M4.2 19.5h15.6l1.7-10.2-5 3.9L12 5.4l-4.5 7.8-5-3.9z" />
+      <circle cx="2.6" cy="8.2" r="1.7" /><circle cx="12" cy="4" r="1.7" /><circle cx="21.4" cy="8.2" r="1.7" />
+      <rect x="4" y="20.4" width="16" height="2.4" rx="1" />
+    </symbol>
+  </svg>
+
+  <main id="main" class="wrap">
+    <!-- Setup -->
+    <form id="setup" class="setup" novalidate>
+      <div class="field">
+        <label for="nInput">Board size (N)</label>
+        <div class="stepper">
+          <button type="button" class="icon-btn" id="nDown" aria-label="Smaller board">−</button>
+          <input id="nInput" name="n" type="number" min="1" max="12" value="8" inputmode="numeric" aria-describedby="nHelp nError" />
+          <button type="button" class="icon-btn" id="nUp" aria-label="Bigger board">+</button>
+        </div>
+        <p id="nHelp" class="help">1 to 12. <span id="knownText"></span></p>
+      </div>
+
+      <fieldset class="field">
+        <legend>When a solution is found</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="mode" value="first" checked /> <span>Stop at the first</span></label>
+          <label><input type="radio" name="mode" value="all" /> <span>Keep going, find all</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Show on the board</legend>
+        <label class="check"><input type="checkbox" id="checksInput" checked /> Every square it checks</label>
+        <label class="check"><input type="checkbox" id="attackInput" checked /> Squares under attack</label>
+      </fieldset>
+
+      <p id="nError" class="error" role="alert" hidden></p>
+    </form>
+
+    <!-- Playback -->
+    <div class="player card" aria-label="Playback">
+      <div class="player-buttons">
+        <button type="button" class="icon-btn" id="resetBtn" aria-label="Start over" title="Start over (Home)">⏮</button>
+        <button type="button" class="icon-btn" id="backBtn" aria-label="Step back" title="Step back (←)">◀</button>
+        <button type="button" class="btn primary play" id="playBtn" title="Play or pause (Space)">Play</button>
+        <button type="button" class="icon-btn" id="stepBtn" aria-label="Step forward" title="Step forward (→)">▶</button>
+        <button type="button" class="btn" id="nextSolBtn" title="Run to the next solution (S)">Next solution ⏭</button>
+      </div>
+      <div class="speed">
+        <label for="speedInput">Speed</label>
+        <input id="speedInput" type="range" min="1" max="7" step="1" value="4" aria-valuetext="Fast" />
+        <output id="speedText" for="speedInput">Fast</output>
+      </div>
+      <p class="progress" id="progressText">Step 0</p>
+    </div>
+
+    <div class="main-grid">
+      <!-- Board -->
+      <section class="card board-card" aria-labelledby="boardTitle">
+        <h2 id="boardTitle" class="sr-only">Board</h2>
+        <div class="board-frame" id="boardFrame">
+          <div class="col-labels" id="colLabels" aria-hidden="true"></div>
+          <div class="row-labels" id="rowLabels" aria-hidden="true"></div>
+          <div class="board-wrap">
+            <div class="board" id="board" role="img" aria-label="Empty board"></div>
+            <svg class="overlay" id="overlay" aria-hidden="true"></svg>
+          </div>
+        </div>
+        <p class="legend">
+          <span class="key k-try"></span>Checking
+          <span class="key k-conflict"></span>Attacked, skip
+          <span class="key k-place"></span>Queen placed
+          <span class="key k-back"></span>Backtrack
+          <span class="key k-shade"></span>Under attack
+        </p>
+      </section>
+
+      <div class="side">
+        <section class="card now" aria-live="polite">
+          <span class="badge" id="nowBadge">Ready</span>
+          <p class="reason" id="nowReason"></p>
+        </section>
+
+        <dl class="stats card" id="stats">
+          <div><dt>Squares checked</dt><dd id="statChecks">0</dd></div>
+          <div><dt>Queens placed</dt><dd class="place" id="statPlaced">0</dd></div>
+          <div><dt>Backtracks</dt><dd class="back" id="statBack">0</dd></div>
+          <div><dt>Solutions</dt><dd class="sol" id="statSolutions">0</dd></div>
+        </dl>
+
+        <section class="card how">
+          <h2>How the search works</h2>
+          <ol>
+            <li>Start at the top row. Try its columns from left to right.</li>
+            <li>A square is safe if no queen above shares its column or a diagonal. Rows can't clash, since each row holds one queen.</li>
+            <li>Put a queen on the first safe square and move down a row.</li>
+            <li>If a row has no safe square, go back up, lift that row's queen and try its next column. That's a backtrack.</li>
+          </ol>
+        </section>
+      </div>
+    </div>
+
+    <!-- Solutions -->
+    <section class="card" aria-labelledby="solTitle">
+      <div class="card-head">
+        <h2 id="solTitle">Solutions found</h2>
+        <p class="sub" id="solSub">None yet.</p>
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </section>
+
+    <details class="card log-card" id="logCard">
+      <summary>What happened at each step</summary>
+      <p class="sub log-note" id="logNote"></p>
+      <ol class="log" id="log"></ol>
+    </details>
+  </main>
+
+  <footer class="site-foot wrap">
+    <p>Keyboard: Space plays or pauses, the arrow keys step, S runs to the next solution and Home starts over.</p>
+  </footer>
+
+  <script src="nqueens.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
